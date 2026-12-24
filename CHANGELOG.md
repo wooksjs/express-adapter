@@ -1,3 +1,11 @@
+# 0.8.0 (2026-12-24)
+
+- Works with wooks 0.8; all options of `createHttpApp()` take effect (`trustProxy`, `compression`, `transformErrorBody`, `resolveLocale` and `exposeErrors` were ignored).
+- WebSockets work through `listen()`.
+- A `Wooks` instance can be passed as the third argument.
+- The text of unexpected errors is not sent to the client.
+- A warning names a body parser that ran before Wooks.
+
 ## [0.4.10](https://github.com/wooksjs/express-adapter/compare/v0.4.9...v0.4.10) (2023-10-17)
 
 ### Bug Fixes

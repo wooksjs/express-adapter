@@ -52,7 +52,7 @@ describe('WooksExpress', () => {
             })
 
             await new Promise<void>((resolve) => {
-                server = app.listen(port, resolve)
+                server = app.listen(port, () => resolve())
             })
         })
 
@@ -72,14 +72,14 @@ describe('WooksExpress', () => {
         it('should handle GET request and return JSON', async () => {
             const res = await fetch(`http://localhost:${port}/json`)
             expect(res.status).toBe(200)
-            const data = await res.json()
+            const data = (await res.json()) as any
             expect(data).toEqual({ message: 'ok' })
         })
 
         it('should handle route parameters', async () => {
             const res = await fetch(`http://localhost:${port}/users/42`)
             expect(res.status).toBe(200)
-            const data = await res.json()
+            const data = (await res.json()) as any
             expect(data).toEqual({ id: '42' })
         })
 
@@ -126,7 +126,7 @@ describe('WooksExpress', () => {
             })
 
             await new Promise<void>((resolve) => {
-                server = app.listen(port, resolve)
+                server = app.listen(port, () => resolve())
             })
         })
 
@@ -170,7 +170,7 @@ describe('WooksExpress', () => {
             wooks.get('/known', () => 'found')
 
             await new Promise<void>((resolve) => {
-                server = app.listen(port, resolve)
+                server = app.listen(port, () => resolve())
             })
         })
 
@@ -221,7 +221,7 @@ describe('WooksExpress', () => {
             })
 
             await new Promise<void>((resolve) => {
-                server = app.listen(port, resolve)
+                server = app.listen(port, () => resolve())
             })
         })
 
@@ -233,7 +233,7 @@ describe('WooksExpress', () => {
 
         it('should provide request info via useRequest', async () => {
             const res = await fetch(`http://localhost:${port}/request-info`)
-            const data = await res.json()
+            const data = (await res.json()) as any
             expect(data.method).toBe('GET')
             expect(data.url).toBe('/request-info')
         })
@@ -242,7 +242,7 @@ describe('WooksExpress', () => {
             const res = await fetch(`http://localhost:${port}/headers`, {
                 headers: { 'x-custom': 'hello' },
             })
-            const data = await res.json()
+            const data = (await res.json()) as any
             expect(data.custom).toBe('hello')
         })
 
@@ -276,7 +276,7 @@ describe('WooksExpress', () => {
             wooks.options('/method', () => 'OPTIONS')
 
             await new Promise<void>((resolve) => {
-                server = app.listen(port, resolve)
+                server = app.listen(port, () => resolve())
             })
         })
 
@@ -345,7 +345,7 @@ describe('WooksExpress', () => {
             })
 
             await new Promise<void>((resolve) => {
-                server = app.listen(port, resolve)
+                server = app.listen(port, () => resolve())
             })
         })
 
@@ -358,7 +358,7 @@ describe('WooksExpress', () => {
         it('should handle async handlers', async () => {
             const res = await fetch(`http://localhost:${port}/async`)
             expect(res.status).toBe(200)
-            const data = await res.json()
+            const data = (await res.json()) as any
             expect(data).toEqual({ async: true })
         })
 
@@ -405,7 +405,7 @@ describe('WooksExpress', () => {
             wooks.get('/exists', () => 'found')
 
             await new Promise<void>((resolve) => {
-                server = app.listen(port, resolve)
+                server = app.listen(port, () => resolve())
             })
         })
 
@@ -418,7 +418,7 @@ describe('WooksExpress', () => {
         it('should use custom onNotFound handler', async () => {
             const res = await fetch(`http://localhost:${port}/not-there`)
             expect(res.status).toBe(404)
-            const data = await res.json()
+            const data = (await res.json()) as any
             expect(data).toEqual({ error: 'custom not found' })
         })
 
@@ -451,7 +451,7 @@ describe('WooksExpress', () => {
             })
 
             await new Promise<void>((resolve) => {
-                server = app.listen(port, resolve)
+                server = app.listen(port, () => resolve())
             })
         })
 

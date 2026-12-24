@@ -1,8 +1,8 @@
-import { createHttpContext, HttpError, TWooksHttpOptions, WooksHttp } from '@wooksjs/event-http'
-import { current } from '@wooksjs/event-core'
+import type { TWooksHttpOptions } from '@wooksjs/event-http'
+import { WooksHttp } from '@wooksjs/event-http'
 import type { Application, NextFunction } from 'express'
 import type { IncomingMessage, Server, ServerResponse } from 'http'
-import type { TWooksHandler } from 'wooks'
+import type { Wooks, WooksAdapterBase } from 'wooks'
 
 export interface TWooksExpressOptions extends TWooksHttpOptions {
     /**
@@ -19,6 +19,7 @@ export interface TWooksExpressOptions extends TWooksHttpOptions {
  * Uses Wooks routing and composables on top of an Express application.
  * Registers itself as Express middleware — requests matching Wooks routes
  * are handled by Wooks; unmatched requests fall through to Express.
+ * Takes all options of `createHttpApp()`.
  *
  * @example
  * ```ts
@@ -34,27 +35,31 @@ export interface TWooksExpressOptions extends TWooksHttpOptions {
  *     return { hello: get('name') }
  * })
  *
- * app.listen(3000)
+ * wooks.listen(3000)
  * ```
  */
 export class WooksExpress extends WooksHttp {
-    protected expressApp: Application
-    protected expressOpts: TWooksExpressOptions
+    private warned = false
 
-    constructor(expressApp: Application, opts?: TWooksExpressOptions) {
-        super(opts)
-        this.expressApp = expressApp
-        this.expressOpts = opts ?? {}
+    constructor(
+        protected expressApp: Application,
+        protected expressOpts: TWooksExpressOptions = {},
+        wooks?: Wooks | WooksAdapterBase,
+    ) {
+        super(expressOpts, wooks)
         this.expressApp.use(this.getExpressMiddleware())
     }
 
     /**
      * Start the Express server and return a promise that resolves when listening.
+     * WebSocket upgrades are wired when a WebSocket adapter was created before.
      */
     override listen(...args: unknown[]): Promise<void> {
-        const server = (this.server = (this.expressApp.listen as (...a: unknown[]) => Server)(
-            ...args,
-        ))
+        const server = (this.expressApp.listen as (...a: unknown[]) => Server)(...args)
+        this.attachServer(server)
+        if (this.hasUpgradeHandler()) {
+            server.on('upgrade', this.getUpgradeCb())
+        }
         return new Promise((resolve, reject) => {
             server.once('listening', () => resolve())
             server.once('error', reject)
@@ -66,50 +71,19 @@ export class WooksExpress extends WooksHttp {
      * Matched routes are handled by Wooks; unmatched requests call `next()`.
      */
     getExpressMiddleware() {
-        const ctxOptions = this.eventContextOptions
-        const requestLimits = this.expressOpts.requestLimits
-        const defaultHeaders = this.expressOpts.defaultHeaders
-        const notFoundHandler = this.expressOpts.onNotFound
-        const raise404 = this.expressOpts.raise404
+        const { raise404, onNotFound } = this.expressOpts
+        const answerAll = raise404 || onNotFound ? this.getServerCb() : undefined
 
-        return (req: IncomingMessage, res: ServerResponse, next: NextFunction) => {
-            const response = new this.ResponseClass(res, req, ctxOptions.logger, defaultHeaders)
-            const method = req.method || ''
-            const url = req.url || ''
-
-            createHttpContext(ctxOptions, { req, response, requestLimits }, () => {
-                const ctx = current()
-                const handlers = this.wooks.lookupHandlers(method, url, ctx)
-
-                if (handlers || notFoundHandler) {
-                    const result = this.processHandlers(
-                        handlers || [notFoundHandler as TWooksHandler],
-                        ctx,
-                        response,
-                    )
-                    if (
-                        result !== null &&
-                        result !== undefined &&
-                        typeof (result as Promise<unknown>).then === 'function'
-                    ) {
-                        ;(result as Promise<unknown>).catch((error: unknown) => {
-                            this.logger.error('Internal error, please report', error as Error)
-                            this.respond(error, response, ctx)
-                        })
-                    }
-                    return result
-                }
-
-                // No Wooks route matched
-                if (raise404) {
-                    const error = new HttpError(404)
-                    this.respond(error, response, ctx)
-                    return error
-                }
-
-                // Pass through to next Express middleware
-                next()
-            })
+        return (req: IncomingMessage, res: ServerResponse, next: NextFunction): void => {
+            if (req.readableEnded && !this.warned && 'body' in req) {
+                this.warned = true
+                this.logger.warn(
+                    'A body parser of Express ran before Wooks, so the body composables of Wooks find ' +
+                        'an empty body. Create WooksExpress before `app.use(express.json())`.',
+                )
+            }
+            const handle = answerAll ?? this.getServerCb(() => next())
+            handle(req, res)
         }
     }
 }
