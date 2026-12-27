@@ -69,5 +69,11 @@
         "@wooksjs/event-http": "^0.8.24",
         "express": ">=4.0.0",
         "wooks": "^0.8.24"
+    },
+    "pnpm": {
+        "overrides": {
+            "svgo>css-select": "^7.0.0",
+            "svgo>css-what": "^8.1.0"
+        }
     }
 }
